@@ -101,7 +101,11 @@ export class AppEventsController {
       listen<string>('service-command', async (event) => {
         const cmd = event.payload;
         if (cmd === 'DISCONNECT') {
-          await connectionController.disconnect(true);
+          await connectionController.disconnect(true, true);
+        } else if (cmd === 'AUTO_CONNECT') {
+          await connectionController.autoConnect();
+        } else if (cmd === 'AUTO_DISCONNECT') {
+          await connectionController.autoDisconnect();
         } else if (cmd === 'STOP_STREAM') {
           await playbackController.stop();
         } else if (cmd === 'RESUME') {

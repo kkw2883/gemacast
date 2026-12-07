@@ -12,6 +12,7 @@ pub fn notify_streaming_stopped(state: State<'_, AppState>) -> Result<(), String
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn connect_to_streamer(
+    app: tauri::AppHandle,
     ip: String,
     device_id: DeviceId,
     device_name: String,
@@ -40,6 +41,7 @@ pub async fn connect_to_streamer(
     )
     .phone_link(mode_str);
 
+    let target_ip = ip.clone();
     state
         .audio
         .connect_to_streamer(ConnectParams {
@@ -52,7 +54,46 @@ pub async fn connect_to_streamer(
             bitrate,
             phone_network_link: Some(phone_link),
         })
-        .await
+        .await?;
+
+    if mode == gemacast_core::domain::types::ConnectionMode::Wifi {
+        use tauri::Manager;
+        if let Ok(cache_dir) = app.path().app_cache_dir() {
+            let _ = std::fs::create_dir_all(&cache_dir);
+            let _ = std::fs::write(cache_dir.join(".auto_target_ip"), target_ip);
+            let _ = std::fs::remove_file(cache_dir.join(".auto_suppressed"));
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_auto_connect_enabled(enabled: bool, app: tauri::AppHandle) -> Result<(), String> {
+    use tauri::Manager;
+    if let Ok(cache_dir) = app.path().app_cache_dir() {
+        let _ = std::fs::create_dir_all(&cache_dir);
+        let _ = std::fs::write(cache_dir.join(".auto_enabled"), if enabled { "1" } else { "0" });
+    }
+    #[cfg(target_os = "android")]
+    {
+        let _ = crate::services::discovery::native::call_native_sync_auto_connect(&app, enabled);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_auto_connect_suppressed(suppressed: bool, app: tauri::AppHandle) -> Result<(), String> {
+    use tauri::Manager;
+    if let Ok(cache_dir) = app.path().app_cache_dir() {
+        let _ = std::fs::create_dir_all(&cache_dir);
+        let path = cache_dir.join(".auto_suppressed");
+        if suppressed {
+            let _ = std::fs::write(path, "1");
+        } else {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]

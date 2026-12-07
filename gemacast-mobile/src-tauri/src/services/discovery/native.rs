@@ -314,3 +314,29 @@ pub fn call_native_sync_service(
 
     Ok(())
 }
+
+pub fn call_native_sync_auto_connect(
+    app: &tauri::AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    use tauri::Manager;
+
+    let window = app
+        .get_webview_window("main")
+        .ok_or_else(|| "Failed to find main webview window".to_string())?;
+
+    window
+        .with_webview(move |webview| {
+            webview.jni_handle().exec(move |env, context, _webview| {
+                let _ = env.call_method(
+                    context,
+                    "syncAutoConnect",
+                    "(Z)V",
+                    &[jni::objects::JValue::from(enabled)],
+                );
+            });
+        })
+        .map_err(|e| format!("WebView JNI execution failed: {}", e))?;
+
+    Ok(())
+}

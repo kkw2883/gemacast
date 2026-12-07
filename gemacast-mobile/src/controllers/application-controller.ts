@@ -32,6 +32,9 @@ export class ApplicationController {
     useAppStore.getState().setAvailableModes(modes);
     useAppStore.getState().setExclusiveSupported(exclusiveSupported);
     settingsController.setTheme(useAppStore.getState().settings.theme);
+    tauriBridge
+      .setAutoConnectEnabled({ enabled: useAppStore.getState().settings.autoReconnect })
+      .catch(console.warn);
     await connectionController.reconnectOnAppOpen().catch(console.warn);
   }
 

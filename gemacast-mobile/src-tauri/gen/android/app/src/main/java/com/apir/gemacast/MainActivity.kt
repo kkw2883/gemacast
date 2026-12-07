@@ -10,7 +10,11 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.webkit.WebView
+import java.lang.ref.WeakReference
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
@@ -39,6 +43,25 @@ class MainActivity : TauriActivity() {
         private const val TRUSTED_PC_PREFERENCES = "gemacast_trusted_pcs_v1"
         private const val APP_STATE_PREFERENCES = "gemacast_app_state_v1"
         private const val BATTERY_PROMPT_SUPPRESSED_KEY = "battery_prompt_suppressed"
+        @Volatile private var activityRef: WeakReference<MainActivity>? = null
+        @Volatile private var webViewRef: WeakReference<WebView>? = null
+
+        fun isWebViewAlive(): Boolean {
+            val act = activityRef?.get() ?: return false
+            if (act.isDestroyed || act.isFinishing) return false
+            return webViewRef?.get() != null
+        }
+
+        fun wakeWebViewForBackgroundCommand() {
+            Handler(Looper.getMainLooper()).post {
+                val wv = webViewRef?.get() ?: return@post
+                try {
+                    wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
+                    wv.resumeTimers()
+                    wv.onResume()
+                } catch (_: Exception) {}
+            }
+        }
     }
     private var gemaCastService: GemaCastService? = null
     private var webViewSystemBars: WebViewSystemBars? = null
@@ -472,10 +495,33 @@ class MainActivity : TauriActivity() {
                         this.action = action
                         putExtra("EXCLUSIVE_MODE", isExclusive)
                     }
-            startService(intent)
+            if (action == "SYNC_PLAYING") {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(intent)
+                } else {
+                    startService(intent)
+                }
+            } else if (GemaCastService.isRunning) {
+                startService(intent)
+            }
         } catch (e: Exception) {
             e.printStackTrace()
+        } finally {
+            AutoConnectService.notifyStateChanged(this)
         }
+    }
+
+    @Keep
+    fun syncAutoConnect(enabled: Boolean) {
+        AutoConnectService.applyEnabled(this, enabled)
+    }
+
+    override fun onWebViewCreate(webView: WebView) {
+        super.onWebViewCreate(webView)
+        webViewRef = WeakReference(webView)
+        try {
+            webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
+        } catch (_: Exception) {}
     }
 
     /**
@@ -601,7 +647,9 @@ class MainActivity : TauriActivity() {
         super.onCreate(savedInstanceState)
         webViewSystemBars = WebViewSystemBars(findViewById(android.R.id.content)).also { it.install() }
 
+        activityRef = WeakReference(this)
         promptBatteryOptimization()
+        AutoConnectService.ensureRunningIfEnabled(this)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -634,6 +682,8 @@ class MainActivity : TauriActivity() {
         super.onResume()
         webViewSystemBars?.refresh()
         acquireMulticastLock()
+        AutoConnectService.ensureRunningIfEnabled(this)
+        AutoConnectService.notifyStateChanged(this)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -645,6 +695,10 @@ class MainActivity : TauriActivity() {
         pcIdentityConfirmationDialog?.dismiss()
         pcIdentityConfirmationDialog = null
         pcIdentityConfirmationDialogKey = null
+        if (activityRef?.get() === this) {
+            activityRef = null
+            webViewRef = null
+        }
         super.onDestroy()
     }
 }

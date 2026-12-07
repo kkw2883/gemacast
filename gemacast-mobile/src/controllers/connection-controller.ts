@@ -166,7 +166,13 @@ export class ConnectionController {
     }
   }
 
-  async disconnect(forgetStreamer = true): Promise<Result<true, GemaCastError>> {
+  async disconnect(
+    forgetStreamer = true,
+    suppressAutoConnect = forgetStreamer,
+  ): Promise<Result<true, GemaCastError>> {
+    if (suppressAutoConnect) {
+      tauriBridge.setAutoConnectSuppressed({ suppressed: true }).catch(console.warn);
+    }
     const state = store.getState();
 
     if (state.status === Status.Listening || state.status === Status.Idle || this.disconnecting) {
@@ -306,6 +312,32 @@ export class ConnectionController {
 
     const onList = state.discoveredStreamers.find((s) => s.deviceId === streamer.deviceId);
     if (onList) await this.connect(onList);
+  }
+
+  async autoConnect(): Promise<void> {
+    const state = store.getState();
+    if (!state.settings.autoReconnect) return;
+    if (state.status !== Status.Listening && state.status !== Status.Idle) return;
+    const streamer = state.lastConnectedStreamer ?? loadLastStreamer();
+    const mode = state.lastConnectedMode ?? loadLastMode();
+    if (!streamer || mode !== ConnectionMode.Wifi) return;
+    if (state.settings.mode !== ConnectionMode.Wifi) {
+      store.getState().updateSettings({ mode: ConnectionMode.Wifi });
+    }
+    store.getState().patch({
+      lastConnectedStreamer: streamer,
+      lastConnectedMode: ConnectionMode.Wifi,
+      isSuspended: false,
+    });
+    await this.connect(streamer);
+  }
+
+  async autoDisconnect(): Promise<void> {
+    const state = store.getState();
+    if (state.status === Status.Listening || state.status === Status.Idle) {
+      return;
+    }
+    await this.disconnect(false, false);
   }
 
   async linkLost() {

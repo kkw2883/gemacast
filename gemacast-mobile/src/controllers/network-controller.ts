@@ -78,7 +78,7 @@ export class NetworkController {
         (state.settings.mode === ConnectionMode.Usb && !network.modes.usb) ||
         (state.settings.mode === ConnectionMode.Wifi && !network.modes.wifi);
       if (selectedModeUnavailable && hasActiveSession(state.status)) {
-        void connectionController.disconnect(true);
+        void connectionController.disconnect(false, false);
         connectionController.killPlayback();
       }
     } catch {
@@ -90,7 +90,7 @@ export class NetworkController {
     const state = useAppStore.getState();
     if (hasActiveSession(state.status)) {
       try {
-        await connectionController.disconnect(true);
+        await connectionController.disconnect(false, false);
       } catch (error) {
         console.warn('[NetworkController] Disconnect after network change failed:', error);
       }

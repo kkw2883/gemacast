@@ -131,4 +131,10 @@ export const tauriBridge = {
   getNetworkLinkPair: () => invoke<NetworkLinkPairInfo | null>('get_network_link_pair'),
 
   checkExclusiveSupport: () => invoke<boolean>('check_exclusive_support'),
+
+  setAutoConnectEnabled: (args: { enabled: boolean }) =>
+    invoke('set_auto_connect_enabled', args),
+
+  setAutoConnectSuppressed: (args: { suppressed: boolean }) =>
+    invoke('set_auto_connect_suppressed', args),
 };

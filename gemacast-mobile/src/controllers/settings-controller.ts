@@ -27,6 +27,12 @@ export class SettingsController {
         patch.matchPcVolume !== undefined),
     );
 
+    if (patch.autoReconnect !== undefined) {
+      tauriBridge
+        .setAutoConnectEnabled({ enabled: patch.autoReconnect })
+        .catch(console.warn);
+    }
+
     if (!needsRemoteApply) {
       state.updateSettings(patch);
       return true;

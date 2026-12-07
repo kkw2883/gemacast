@@ -108,6 +108,8 @@ pub fn run() {
             services::audio::commands::get_network_link_pair,
             services::audio::commands::restart_session,
             services::audio::commands::check_exclusive_support,
+            services::audio::commands::set_auto_connect_enabled,
+            services::audio::commands::set_auto_connect_suppressed,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
