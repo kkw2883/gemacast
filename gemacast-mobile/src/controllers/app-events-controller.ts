@@ -104,7 +104,7 @@ export class AppEventsController {
           await connectionController.disconnect(true, true);
         } else if (cmd === 'AUTO_CONNECT') {
           await connectionController.autoConnect();
-        } else if (cmd === 'AUTO_DISCONNECT') {
+        } else if (cmd === 'AUTO_DISCONNECT' || cmd === 'FOCUS_DISCONNECT') {
           await connectionController.autoDisconnect();
         } else if (cmd === 'STOP_STREAM') {
           await playbackController.stop();

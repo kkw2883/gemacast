@@ -8,6 +8,7 @@ import { ExclusiveToggle } from './ExclusiveToggle';
 import { MatchPcVolumeToggle } from './MatchPcVolumeToggle';
 import { KeepScreenOnToggle } from './KeepScreenOnToggle';
 import { AutoReconnectToggle } from './AutoReconnectToggle';
+import { AutoConnectRules } from './AutoConnectRules';
 import { ModeSelector } from './ModeSelector';
 import { UpdateBanner } from './UpdateBanner';
 import { ForgetPcIdentity } from './ForgetPcIdentity';
@@ -167,6 +168,8 @@ export function SettingsDrawer() {
               </SectionLabel>
               <AutoReconnectToggle />
             </div>
+
+            <AutoConnectRules drawerOpen={open} />
           </div>
 
           <SectionDivider />

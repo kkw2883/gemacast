@@ -372,3 +372,81 @@ pub fn get_network_link_pair(state: State<'_, AppState>) -> Option<NetworkLinkPa
         }
     })
 }
+
+#[tauri::command]
+pub fn get_auto_connect_state(app: tauri::AppHandle) -> Result<String, String> {
+    #[cfg(target_os = "android")]
+    {
+        crate::services::discovery::native::call_native_get_auto_connect_state(&app)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Err("Android only".to_string())
+    }
+}
+
+#[tauri::command]
+pub fn pin_current_wifi(app: tauri::AppHandle) -> Result<String, String> {
+    #[cfg(target_os = "android")]
+    {
+        crate::services::discovery::native::call_native_pin_current_wifi(&app)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Err("Android only".to_string())
+    }
+}
+
+#[tauri::command]
+pub fn clear_pinned_wifi(app: tauri::AppHandle) -> Result<String, String> {
+    #[cfg(target_os = "android")]
+    {
+        crate::services::discovery::native::call_native_clear_pinned_wifi(&app)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Err("Android only".to_string())
+    }
+}
+
+#[tauri::command]
+pub fn pin_current_earphone(app: tauri::AppHandle) -> Result<String, String> {
+    #[cfg(target_os = "android")]
+    {
+        crate::services::discovery::native::call_native_pin_current_earphone(&app)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Err("Android only".to_string())
+    }
+}
+
+#[tauri::command]
+pub fn clear_pinned_earphone(app: tauri::AppHandle) -> Result<String, String> {
+    #[cfg(target_os = "android")]
+    {
+        crate::services::discovery::native::call_native_clear_pinned_earphone(&app)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Err("Android only".to_string())
+    }
+}
+
+#[tauri::command]
+pub fn trigger_auto_connect_check(app: tauri::AppHandle) -> Result<String, String> {
+    #[cfg(target_os = "android")]
+    {
+        crate::services::discovery::native::call_native_trigger_auto_connect_check(&app)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Err("Android only".to_string())
+    }
+}

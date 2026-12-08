@@ -13,7 +13,13 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.Manifest
+import android.content.pm.PackageManager
+import android.view.View
+import android.view.ViewGroup
 import android.webkit.WebView
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import java.lang.ref.WeakReference
 import android.os.PowerManager
 import android.os.SystemClock
@@ -46,15 +52,35 @@ class MainActivity : TauriActivity() {
         @Volatile private var activityRef: WeakReference<MainActivity>? = null
         @Volatile private var webViewRef: WeakReference<WebView>? = null
 
+        private fun findWebViewIn(view: View?): WebView? {
+            if (view is WebView) return view
+            if (view is ViewGroup) {
+                for (i in 0 until view.childCount) {
+                    val found = findWebViewIn(view.getChildAt(i))
+                    if (found != null) return found
+                }
+            }
+            return null
+        }
+
+        private fun resolveWebView(): WebView? {
+            webViewRef?.get()?.let { return it }
+            val act = activityRef?.get() ?: return null
+            if (act.isDestroyed || act.isFinishing) return null
+            val found = findWebViewIn(act.window?.decorView)
+            if (found != null) webViewRef = WeakReference(found)
+            return found
+        }
+
         fun isWebViewAlive(): Boolean {
             val act = activityRef?.get() ?: return false
             if (act.isDestroyed || act.isFinishing) return false
-            return webViewRef?.get() != null
+            return resolveWebView() != null
         }
 
         fun wakeWebViewForBackgroundCommand() {
             Handler(Looper.getMainLooper()).post {
-                val wv = webViewRef?.get() ?: return@post
+                val wv = resolveWebView() ?: return@post
                 try {
                     wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
                     wv.resumeTimers()
@@ -514,6 +540,51 @@ class MainActivity : TauriActivity() {
     @Keep
     fun syncAutoConnect(enabled: Boolean) {
         AutoConnectService.applyEnabled(this, enabled)
+    }
+
+    @Keep
+    fun getAutoConnectState(): String {
+        return AutoConnectService.buildStateJson(this)
+    }
+
+    @Keep
+    fun pinCurrentWifi(): String {
+        try {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                runOnUiThread {
+                    try {
+                        ActivityCompat.requestPermissions(
+                            this,
+                            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION),
+                            7015
+                        )
+                    } catch (_: Exception) {}
+                }
+            }
+        } catch (_: Exception) {}
+        return AutoConnectService.pinCurrentWifi(this)
+    }
+
+    @Keep
+    fun clearPinnedWifi(): String {
+        return AutoConnectService.clearPinnedWifi(this)
+    }
+
+    @Keep
+    fun pinCurrentEarphone(): String {
+        return AutoConnectService.pinCurrentEarphone(this)
+    }
+
+    @Keep
+    fun clearPinnedEarphone(): String {
+        return AutoConnectService.clearPinnedEarphone(this)
+    }
+
+    @Keep
+    fun triggerAutoConnectCheck(): String {
+        return AutoConnectService.triggerImmediateCheck(this)
     }
 
     override fun onWebViewCreate(webView: WebView) {

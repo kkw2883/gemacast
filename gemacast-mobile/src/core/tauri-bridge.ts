@@ -35,6 +35,24 @@ export type DisconnectArgs = {
   deviceId: string;
 };
 
+export type AutoConnectState = {
+  enabled: boolean;
+  serviceRunning: boolean;
+  pinnedWifiConfigured: boolean;
+  pinnedWifiLabel: string;
+  currentWifiConnected: boolean;
+  currentWifiLabel: string;
+  wifiMatched: boolean;
+  pinnedEarphoneName: string;
+  currentEarphoneName: string;
+  earphoneMatched: boolean;
+  targetPcIp: string;
+  streaming: boolean;
+  suppressed: boolean;
+  statusText: string;
+  lastEvent: string;
+};
+
 export type PlaybackArgs = {
   ip: string | null;
   deviceId: string;
@@ -137,4 +155,16 @@ export const tauriBridge = {
 
   setAutoConnectSuppressed: (args: { suppressed: boolean }) =>
     invoke('set_auto_connect_suppressed', args),
+
+  getAutoConnectState: () => invoke<string>('get_auto_connect_state'),
+
+  pinCurrentWifi: () => invoke<string>('pin_current_wifi'),
+
+  clearPinnedWifi: () => invoke<string>('clear_pinned_wifi'),
+
+  pinCurrentEarphone: () => invoke<string>('pin_current_earphone'),
+
+  clearPinnedEarphone: () => invoke<string>('clear_pinned_earphone'),
+
+  triggerAutoConnectCheck: () => invoke<string>('trigger_auto_connect_check'),
 };

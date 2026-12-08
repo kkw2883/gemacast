@@ -107,7 +107,7 @@ export class ConnectionController {
       };
 
       const isAdbMode = connectionMode === ConnectionMode.Adb;
-      await connectWithRetry(args, isAdbMode ? 4 : 0, isAdbMode ? 500 : 300);
+      await connectWithRetry(args, isAdbMode ? 4 : 2, isAdbMode ? 500 : 600);
 
       tauriBridge
         .establishWebsocket({ streamerIp: ip, deviceId: state.deviceInfo.deviceId })

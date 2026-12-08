@@ -110,6 +110,12 @@ pub fn run() {
             services::audio::commands::check_exclusive_support,
             services::audio::commands::set_auto_connect_enabled,
             services::audio::commands::set_auto_connect_suppressed,
+            services::audio::commands::get_auto_connect_state,
+            services::audio::commands::pin_current_wifi,
+            services::audio::commands::clear_pinned_wifi,
+            services::audio::commands::pin_current_earphone,
+            services::audio::commands::clear_pinned_earphone,
+            services::audio::commands::trigger_auto_connect_check,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
