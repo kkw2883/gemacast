@@ -1,6 +1,6 @@
 import { useAppStore } from '../stores/app-store';
 import { useToastStore } from '../stores/toast-store';
-import { tauriBridge } from '../core/tauri-bridge';
+import { tauriBridge, type AutoConnectState } from '../core/tauri-bridge';
 import { GemaCastError } from '../core/error';
 import { getPresetConfig } from '../core/presets';
 import {
@@ -27,6 +27,16 @@ const TERMINAL_CONNECT_ERROR_CODES = [
   'unauthorized',
   'streamer_offline',
 ];
+
+async function canAutoConnectWifiNatively(): Promise<boolean> {
+  try {
+    const raw = await tauriBridge.getAutoConnectState();
+    const info = JSON.parse(raw) as Partial<AutoConnectState>;
+    return Boolean(info.enabled && info.wifiMatched && info.earphoneMatched && !info.suppressed);
+  } catch {
+    return false;
+  }
+}
 
 export function isTerminalConnectError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
@@ -173,6 +183,7 @@ export class ConnectionController {
     if (suppressAutoConnect) {
       tauriBridge.setAutoConnectSuppressed({ suppressed: true }).catch(console.warn);
     }
+
     const state = store.getState();
 
     if (state.status === Status.Listening || state.status === Status.Idle || this.disconnecting) {
@@ -299,6 +310,10 @@ export class ConnectionController {
     const modes = await tauriBridge.getConnectionStatus().catch(() => state.availableModes);
     if (!modes[mode]) return;
 
+    if (mode === ConnectionMode.Wifi) {
+      if (!(await canAutoConnectWifiNatively())) return;
+    }
+
     store.getState().patch({
       lastConnectedStreamer: streamer,
       lastConnectedMode: mode,
@@ -311,25 +326,41 @@ export class ConnectionController {
     }
 
     const onList = state.discoveredStreamers.find((s) => s.deviceId === streamer.deviceId);
-    if (onList) await this.connect(onList);
+    if (onList) {
+      await this.connect(onList);
+    } else if (mode === ConnectionMode.Wifi) {
+      await this.connect(streamer);
+    }
   }
 
-  async autoConnect(): Promise<void> {
+  async autoConnect(preferredStreamer?: DiscoveredStreamer): Promise<void> {
     const state = store.getState();
     if (!state.settings.autoReconnect) return;
     if (state.status !== Status.Listening && state.status !== Status.Idle) return;
-    const streamer = state.lastConnectedStreamer ?? loadLastStreamer();
-    const mode = state.lastConnectedMode ?? loadLastMode();
-    if (!streamer || mode !== ConnectionMode.Wifi) return;
-    if (state.settings.mode !== ConnectionMode.Wifi) {
-      store.getState().updateSettings({ mode: ConnectionMode.Wifi });
+
+    const mode = state.lastConnectedMode ?? loadLastMode() ?? state.settings.mode;
+    const streamer = preferredStreamer ?? state.lastConnectedStreamer ?? loadLastStreamer();
+    if (!streamer) return;
+
+    if (mode === ConnectionMode.Wifi) {
+      if (!(await canAutoConnectWifiNatively())) return;
+      if (state.settings.mode !== ConnectionMode.Wifi) {
+        store.getState().updateSettings({ mode: ConnectionMode.Wifi });
+      }
+      const onList = state.discoveredStreamers.find((s) => s.deviceId === streamer.deviceId);
+      const target = preferredStreamer ?? onList ?? streamer;
+      store.getState().patch({
+        lastConnectedStreamer: target,
+        lastConnectedMode: ConnectionMode.Wifi,
+        isSuspended: false,
+      });
+      await this.connect(target);
+      return;
     }
-    store.getState().patch({
-      lastConnectedStreamer: streamer,
-      lastConnectedMode: ConnectionMode.Wifi,
-      isSuspended: false,
-    });
-    await this.connect(streamer);
+
+    if (preferredStreamer) {
+      await this.connect(preferredStreamer);
+    }
   }
 
   async autoDisconnect(): Promise<void> {
@@ -367,6 +398,10 @@ export class ConnectionController {
 
     if (!streamer) return;
 
+    if (state.settings.mode === ConnectionMode.Wifi) {
+      if (!(await canAutoConnectWifiNatively())) return;
+    }
+
     const ip = streamer.addr.split(':')[0];
     await tauriBridge
       .startLinkRecovery({ ip, deviceId: state.deviceInfo.deviceId })
@@ -379,6 +414,11 @@ export class ConnectionController {
 
     const streamer = state.lastConnectedStreamer;
     if (!streamer) return;
+
+    const mode = state.lastConnectedMode ?? state.settings.mode;
+    if (mode === ConnectionMode.Wifi) {
+      if (!(await canAutoConnectWifiNatively())) return;
+    }
 
     console.info(`Link recovered (PC still had us registered: ${deviceRegistered})`);
     toast.getState().show('info', 'Connection restored — reconnecting');

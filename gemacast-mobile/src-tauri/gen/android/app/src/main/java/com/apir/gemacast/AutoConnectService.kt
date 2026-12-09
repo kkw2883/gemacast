@@ -71,6 +71,9 @@ class AutoConnectService : Service() {
         private val BACKOFF_STEPS_MS = longArrayOf(5000L, 10000L, 20000L, 30000L)
 
         @Volatile
+        private var activeInstance: AutoConnectService? = null
+
+        @Volatile
         var isRunning = false
             private set
 
@@ -112,13 +115,16 @@ class AutoConnectService : Service() {
 
         fun ensureRunningIfEnabled(context: Context) {
             if (!isEnabled(context)) return
+            activeInstance?.let { inst ->
+                inst.seedActiveWifi()
+                inst.scheduleEvaluate(150L)
+                return
+            }
             val intent = Intent(context, AutoConnectService::class.java).apply {
                 action = ACTION_REEVALUATE
             }
             try {
-                if (isRunning) {
-                    context.startService(intent)
-                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     context.startForegroundService(intent)
                 } else {
                     context.startService(intent)
@@ -127,6 +133,10 @@ class AutoConnectService : Service() {
         }
 
         fun notifyStateChanged(context: Context) {
+            activeInstance?.let { inst ->
+                inst.scheduleEvaluate(100L)
+                return
+            }
             if (!isRunning) return
             try {
                 val intent = Intent(context, AutoConnectService::class.java).apply {
@@ -206,7 +216,7 @@ class AutoConnectService : Service() {
             val pinnedEarphone = p.getString(KEY_PINNED_EARPHONE, "") ?: ""
 
             val targetIp = readTargetIpFile(context)
-            val wifis = collectWifiSnapshots(context, null)
+            val wifis = collectWifiSnapshots(context, activeInstance?.activeWifi)
             val currentWifi = wifis.firstOrNull()
             val matchedWifi = matchWifi(context, wifis, targetIp)
 
@@ -361,12 +371,9 @@ class AutoConnectService : Service() {
             AudioDeviceInfo.TYPE_WIRED_HEADSET,
             AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
             AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-            AudioDeviceInfo.TYPE_USB_DEVICE,
             AudioDeviceInfo.TYPE_USB_HEADSET,
             AudioDeviceInfo.TYPE_HEARING_AID,
-            AudioDeviceInfo.TYPE_BLE_HEADSET,
-            AudioDeviceInfo.TYPE_BLE_SPEAKER,
-            AudioDeviceInfo.TYPE_BLE_BROADCAST -> true
+            AudioDeviceInfo.TYPE_BLE_HEADSET -> true
             else -> false
         }
 
@@ -379,7 +386,7 @@ class AutoConnectService : Service() {
             return when (device.type) {
                 AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET -> "Bluetooth 이어폰"
                 AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "유선 이어폰"
-                AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_DEVICE -> "USB 이어폰"
+                AudioDeviceInfo.TYPE_USB_HEADSET -> "USB 이어폰"
                 else -> "외부 이어폰"
             }
         }
@@ -495,6 +502,7 @@ class AutoConnectService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        activeInstance = this
         isRunning = true
         cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -562,6 +570,7 @@ class AutoConnectService : Service() {
     }
 
     override fun onDestroy() {
+        if (activeInstance === this) activeInstance = null
         isRunning = false
         mainHandler.removeCallbacksAndMessages(null)
         if (networkCallbackRegistered) {
@@ -618,7 +627,7 @@ class AutoConnectService : Service() {
             backoffIndex = 0
             clearSuppressedFile(this)
             if (isStreaming()) {
-                recordEvent("조건 해제 -> AUTO_DISCONNECT")
+                recordEvent("조건 미충족 -> AUTO_DISCONNECT")
                 dispatchIpcCommand("AUTO_DISCONNECT")
             }
             val statusText = when {

@@ -48,7 +48,7 @@ export class AppEventsController {
       listen<DiscoveredStreamer>('streamer-discovered', (event) => {
         const autoReconnectTarget = useAppStore.getState().updateDiscoveredStreamer(event.payload);
         if (autoReconnectTarget) {
-          void connectionController.connect(autoReconnectTarget);
+          void connectionController.autoConnect(autoReconnectTarget);
         }
       }),
     );
